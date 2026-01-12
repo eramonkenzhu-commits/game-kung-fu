@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kung Fu Master Challenge</title>
+    <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-red: #ff003c;
+            --neon-gold: #ffcc00;
+            --neon-cyan: #0ff;
+            --bg-black: #080808;
+        }
+
+        body {
+            background-color: var(--bg-black);
+            color: white;
+            font-family: 'Orbitron', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-box {
+            width: 90%;
+            max-width: 650px;
+            padding: 30px;
+            border: 4px solid var(--neon-red);
+            border-radius: 20px;
+            box-shadow: 0 0 25px var(--neon-red);
+            background: rgba(0, 0, 0, 0.9);
+            text-align: center;
+        }
+
+        h1 {
+            font-family: 'Bangers', cursive;
+            font-size: 3.5rem;
+            color: var(--neon-gold);
+            text-shadow: 0 0 15px var(--neon-gold);
+            margin: 5px 0;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            color: var(--neon-cyan);
+        }
+
+        #timer-bar-container {
+            width: 100%;
+            height: 10px;
+            background: #222;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+
+        #timer-bar {
+            width: 100%;
+            height: 100%;
+            background: var(--neon-red);
+            transition: width 0.1s linear;
+        }
+
+        .btn-grid { display: grid; gap: 12px; }
+
+        button {
+            background: transparent;
+            border: 2px solid var(--neon-cyan);
+            color: var(--neon-cyan);
+            padding: 15px;
+            font-family: 'Orbitron', sans-serif;
+            cursor: pointer;
+            border-radius: 10px;
+            font-size: 1.1rem;
+        }
+
+        button:hover {
+            background: var(--neon-cyan);
+            color: black;
+            box-shadow: 0 0 20px var(--neon-cyan);
+        }
+
+        #brick {
+            width: 200px;
+            height: 80px;
+            background: #8B4513;
+            border: 4px solid #4a250a;
+            margin: 20px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="game-box">
+        <div id="start-screen">
+            <h1>KUNG FU DOJO</h1>
+            <input type="text" id="p-name" placeholder="ENTER NAME" style="padding:10px; margin-bottom:10px;"><br>
+            <button onclick="initGame()" style="width: 100%">START TRAINING</button>
+        </div>
+
+        <div id="quiz-screen" class="hidden">
+            <div class="stats">
+                <div>RANK: <span id="rank">White Belt</span></div>
+                <div>SCORE: <span id="score">0</span></div>
+            </div>
+            <p id="q-text" style="font-size: 1.2rem; min-height: 50px;"></p>
+            <div id="options" class="btn-grid"></div>
+        </div>
+
+        <div id="boss-screen" class="hidden">
+            <h2 style="color:var(--neon-red)">BOSS: BREAK THE BRICK!</h2>
+            <div id="timer-bar-container"><div id="timer-bar"></div></div>
+            <div id="brick" onclick="smash()">SMASH!</div>
+            <p>HP: <span id="hp">12</span></p>
+        </div>
+
+        <div id="result-screen" class="hidden">
+            <h2 id="final-msg" style="color:var(--neon-gold)"></h2>
+            <h3>TOTAL SCORE: <span id="total-score"></span></h3>
+            <div id="lb" style="text-align:left; background:#111; padding:10px;">
+                <h4 style="color:var(--neon-cyan)">LEADERBOARD</h4>
+                <div id="lb-list"></div>
+            </div>
+            <button onclick="location.reload()" style="width:100%; margin-top:15px;">TRY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            { q: "How old is Li Zheng?", a: "13", opt: ["10", "13", "15"] },
+            { q: "Where does Li Zheng want to work in the future?", a: "Police force", opt: ["The army", "A school", "Police force"] },
+            { q: "What animal move does Li Zheng NOT mention?", a: "Tiger", opt: ["Frog", "Dragon", "Tiger"] },
+            { q: "True or False: Li Zheng's training is very easy.", a: "False", opt: ["True", "False"] },
+            { q: "Who is an expert in Kung Fu?", a: "Her teacher", opt: ["Her parents", "Her teacher", "Her sister"] }
+        ];
+
+        let score = 0, currentQ = 0, name = "", hp = 12, bossTimer;
+        const belts = ["White", "Yellow", "Green", "Blue", "Red", "Black"];
+
+        function initGame() {
+            name = document.getElementById('p-name').value || "Ninja";
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('quiz-screen').classList.remove('hidden');
+            loadQuiz();
+        }
+
+        function loadQuiz() {
+            if (currentQ >= questions.length) {
+                document.getElementById('quiz-screen').classList.add('hidden');
+                document.getElementById('boss-screen').classList.remove('hidden');
+                startBossTimer();
+                return;
+            }
+            const data = questions[currentQ];
+            document.getElementById('q-text').innerText = data.q;
+            document.getElementById('rank').innerText = belts[currentQ] + " Belt";
+            
+            const optBox = document.getElementById('options');
+            optBox.innerHTML = '';
+            data.opt.forEach(o => {
+                let b = document.createElement('button');
+                b.innerText = o;
+                b.onclick = () => {
+                    if(o === data.a) score += 100;
+                    currentQ++;
+                    document.getElementById('score').innerText = score;
+                    loadQuiz();
+                };
+                optBox.appendChild(b);
+            });
+        }
+
+        function startBossTimer() {
+            let width = 100;
+            bossTimer = setInterval(() => {
+                width -= 1.5;
+                document.getElementById('timer-bar').style.width = width + "%";
+                if (width <= 0) {
+                    clearInterval(bossTimer);
+                    endGame("TIME EXPIRED!");
+                }
+            }, 100);
+        }
+
+        function smash() {
+            hp--;
+            document.getElementById('hp').innerText = hp;
+            document.getElementById('brick').style.transform = "scale(0.9)";
+            setTimeout(() => document.getElementById('brick').style.transform="scale(1)", 50);
+            if(hp <= 0) {
+                clearInterval(bossTimer);
+                score += 500;
+                endGame("BRICK SHATTERED!");
+            }
+        }
+
+        function endGame(msg) {
+            document.getElementById('boss-screen').classList.add('hidden');
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('total-score').innerText = score;
+            document.getElementById('final-msg').innerText = msg;
+
+            let lb = JSON.parse(localStorage.getItem('kungFuLB') || "[]");
+            lb.push({name: name, score: score});
+            lb.sort((a,b) => b.score - a.score);
+            lb = lb.slice(0, 5);
+            localStorage.setItem('kungFuLB', JSON.stringify(lb));
+            document.getElementById('lb-list').innerHTML = lb.map(l => `<p>${l.name}: ${l.score}</p>`).join('');
+        }
+    </script>
+</body>
+</html>
